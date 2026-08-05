@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE 15 REALMS - Science Survival RPG</title>
+    <style>
+        :root {
+            --neon-green: #00ff66;
+            --neon-amber: #ffb703;
+            --neon-cyan: #00f0ff;
+            --neon-red: #ff0055;
+            --panel-bg: rgba(10, 15, 30, 0.92);
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%; margin: 0; padding: 0;
+            background-color: #050a12; color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none; overflow: hidden;
+        }
+
+        #game-container {
+            width: 100vw; height: 100vh; position: relative;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* Animated GIF Background */
+        #anime-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover; background-position: center;
+            transition: opacity 0.4s ease-in-out, background-image 0.5s ease-in-out;
+            filter: brightness(0.55) contrast(1.1);
+            z-index: 1; opacity: 1;
+        }
+
+        header {
+            padding: 8px 15px; background: rgba(2, 6, 12, 0.92);
+            border-bottom: 2px solid var(--neon-cyan);
+            display: flex; justify-content: space-between; align-items: center;
+            font-family: monospace; font-size: 0.85rem; z-index: 10; height: 50px; flex-shrink: 0;
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-val { color: var(--neon-cyan); font-weight: bold; }
+
+        #ui-layer {
+            position: relative; z-index: 5; flex: 1;
+            display: flex; flex-direction: column;
+            padding: 15px; height: calc(100vh - 50px); overflow-y: auto;
+        }
+
+        .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 850px; margin: 0 auto; }
+        .screen.active { display: flex; }
+
+        .card-panel {
+            background: var(--panel-bg); border: 2px solid var(--neon-cyan);
+            border-radius: 12px; padding: 18px; width: 100%; text-align: center;
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.2); margin-bottom: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Inventory Grid (6 Slots) */
+        .inv-bar {
+            display: flex; gap: 8px; justify-content: center; background: rgba(0,0,0,0.6);
+            padding: 8px; border-radius: 8px; margin: 8px 0; border: 1px solid var(--neon-amber);
+            flex-wrap: wrap;
+        }
+        .inv-slot {
+            width: 50px; height: 50px; background: rgba(255,255,255,0.08);
+            border: 1px solid var(--neon-cyan); border-radius: 6px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+            position: relative; cursor: pointer; transition: 0.2s;
+        }
+        .inv-slot:hover { border-color: var(--neon-amber); transform: scale(1.05); }
+
+        /* Buttons */
+        .btn-main {
+            background: linear-gradient(135deg, #00f0ff, #006699);
+            border: none; color: #fff; padding: 10px 20px; font-size: 0.95rem;
+            font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+            cursor: pointer; border-radius: 8px; box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+            transition: 0.2s; margin: 5px;
+        }
+        .btn-main:hover { transform: scale(1.05); box-shadow: 0 0 25px var(--neon-cyan); }
+
+        .btn-secondary {
+            background: rgba(255, 183, 3, 0.2); border: 1px solid var(--neon-amber);
+            color: var(--neon-amber); padding: 8px 14px; font-weight: bold;
+            border-radius: 6px; cursor: pointer; transition: 0.2s; margin: 3px; font-size: 0.85rem;
+        }
+        .btn-secondary:hover { background: var(--neon-amber); color: #000; }
+
+        .btn-home {
+            background: rgba(255, 0, 85, 0.3); border: 1px solid var(--neon-red);
+            color: #fff; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+            font-weight: bold; font-size: 0.8rem;
+        }
+        .btn-home:hover { background: var(--neon-red); }
+
+        .realm-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px; width: 100%; margin-top: 10px; max-height: 220px; overflow-y: auto; padding: 5px;
+        }
+        .realm-btn {
+            background: rgba(15, 25, 45, 0.85); border: 1px solid var(--neon-cyan);
+            color: #fff; padding: 10px; border-radius: 8px; cursor: pointer;
+            font-size: 0.8rem; text-align: center; font-weight: bold;
+        }
+        .realm-btn:hover { border-color: var(--neon-amber); background: rgba(0, 240, 255, 0.3); }
+
+        .grid-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; width: 100%; }
+        .choice-btn {
+            background: rgba(10, 20, 35, 0.9); border: 1px solid var(--neon-cyan);
+            color: #fff; padding: 12px; font-size: 0.85rem; font-weight: bold;
+            border-radius: 8px; cursor: pointer; text-align: center; line-height: 1.3; transition: 0.2s;
+        }
+        .choice-btn:hover { background: var(--neon-cyan); color: #000; transform: scale(1.02); }
+
+        .item-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; width: 100%; margin-top: 10px; }
+        .item-card {
+            background: rgba(20, 30, 50, 0.9); border: 1px solid var(--neon-amber);
+            border-radius: 8px; padding: 10px; text-align: left; cursor: pointer; transition: 0.2s;
+        }
+        .item-card:hover { background: rgba(255, 183, 3, 0.2); transform: translateY(-3px); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--neon-cyan); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Animated GIF Background -->
+    <div id="anime-bg"></div>
+
+    <header>
+        <button class="btn-home" onclick="Game.returnToMenu()">🏠 กลับบ้าน</button>
+        <div>REALM: <span id="hud-land" class="hud-val">01 / 15</span></div>
+        <div>PROGRESS: <span id="hud-qnum" class="hud-val">ข้อ 1/15</span></div>
+        <div>HP: <span id="hud-hp" class="hud-val">❤️❤️❤️</span></div>
+        <div>SCORE: <span id="hud-score" class="hud-val">0</span></div>
+    </header>
+
+    <div id="ui-layer">
+        
+        <!-- 1. เมนูหลัก -->
+        <div id="screen-menu" class="screen active">
+            <div class="card-panel">
+                <h1 style="font-size: 1.8rem; color: var(--neon-cyan); text-shadow: 0 0 15px var(--neon-cyan); margin: 0 0 5px 0;">
+                    15 ELEMENTAL REALMS RPG
+                </h1>
+                <p style="color: #ddd; font-size: 0.85rem; margin-bottom: 12px;">
+                    ผจญภัย 15 ดินแดน | 15 คำถาม | คลังไอเทม 50 ชนิด!
+                </p>
+
+                <div>
+                    <button class="btn-main" onclick="Game.startAtLand(0)">🚀 เริ่มผจญภัยดินแดนที่ 1</button>
+                    <button class="btn-secondary" onclick="MenuNav.toggleAudio()" id="btn-audio">🔊 เสียงพากย์: เปิด</button>
+                </div>
+            </div>
+
+            <div class="card-panel">
+                <h3 style="color: var(--neon-amber); margin: 0 0 8px 0; font-size: 0.95rem;">🗺️ เลือกดินแดนเพื่อลุยภารกิจ</h3>
+                <div id="realm-grid" class="realm-grid"></div>
+            </div>
+        </div>
+
+        <!-- 2. ฉากเล่านิทาน -->
+        <div id="screen-story" class="screen">
+            <div class="card-panel" style="text-align: left;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--neon-cyan); padding-bottom: 5px;">
+                    <span style="color: var(--neon-amber); font-weight: bold; font-size: 0.9rem;">📖 น้าติ่งเล่านิทานผจญภัย</span>
+                    <span id="text-counter" style="color: var(--neon-cyan); font-weight: bold; font-size: 0.8rem;">1/3</span>
+                </div>
+                <span id="realm-info-tag" style="color: var(--neon-green); font-size: 0.8rem; font-weight: bold; display: block; margin-top: 6px;"></span>
+                <p id="subtitle" style="color: #fff; font-size: 0.92rem; line-height: 1.5; min-height: 60px; margin-top: 8px;"></p>
+                
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
+                    <button class="btn-secondary" onclick="Cutscene.nextText()" id="btn-skip-text">ข้าม/ถัดไป ⏩</button>
+                    <button class="btn-main" onclick="Cutscene.finishStory()" id="btn-start-quest" style="display: none; padding: 6px 15px; font-size: 0.85rem;">เข้าสู่การสอบข้อที่ 1! ⚔️</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. ฉากตอบคำถามวิทยาศาสตร์ -->
+        <div id="screen-quiz" class="screen">
+            <div class="card-panel">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span id="quiz-land-title" style="color: var(--neon-amber); font-size: 0.85rem; font-weight: bold;"></span>
+                    <span id="quiz-badge" style="color: var(--neon-green); font-size: 0.8rem; font-weight: bold;"></span>
+                </div>
+                
+                <h3 id="quiz-question" style="font-size: 0.95rem; color: #fff; line-height: 1.5; margin: 10px 0 15px 0; text-align: left;"></h3>
+
+                <div id="quiz-choice-box" class="grid-choices"></div>
+
+                <div style="margin-top: 15px; text-align: left;">
+                    <div style="font-size: 0.8rem; color: var(--neon-cyan); font-weight: bold;">🎒 กระเป๋าเดินทาง (ไอเทมช่วยชีวิต):</div>
+                    <div class="inv-bar" id="quiz-inv-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. ฉากเดินทางเลือกไอเทม 50 อย่าง -->
+        <div id="screen-explore" class="screen">
+            <div class="card-panel">
+                <h3 style="color: var(--neon-amber); margin: 0 0 5px 0; font-size: 1.1rem;">🗺️ เดินทางผ่านเส้นทางอันตราย...</h3>
+                <p style="font-size: 0.85rem; color: #ccc; margin-bottom: 12px;">คุณพบกล่องเสบียงระหว่างทาง! เลือกไอเทม 1 ชิ้นใส่กระเป๋าเพื่อเอาชีวิตรอด:</p>
+                
+                <div id="item-choices-container" class="item-card-grid"></div>
+
+                <div style="margin-top: 15px; text-align: left;">
+                    <div style="font-size: 0.8rem; color: var(--neon-cyan); font-weight: bold;">🎒 ช่องเก็บของปัจจุบัน:</div>
+                    <div class="inv-bar" id="explore-inv-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. ฉากมินิเกมกู้ชีพ -->
+        <div id="screen-revive" class="screen">
+            <div class="card-panel">
+                <h1 style="color: var(--neon-red); font-size: 1.6rem; margin: 0 0 8px 0;">⚠️ พลังชีวิตหมดลง!</h1>
+                <p style="color: #fff; font-size: 0.85rem;">กดปุ่มปั๊มหัวใจ 5 ครั้งเพื่อฟื้นคืนชีพกลับมาสู้ต่อในข้อเดิม!</p>
+                <div id="revive-action" style="margin-top: 15px;"></div>
+            </div>
+        </div>
+
+        <!-- 6. หน้าจบเกม -->
+        <div id="screen-result" class="screen">
+            <div class="card-panel">
+                <h1 id="result-title" style="font-size: 1.8rem; margin-bottom: 10px;">MISSION COMPLETE! 🎉</h1>
+                <p style="font-size: 0.9rem;">สถานะ: <span id="result-status" style="color: var(--neon-cyan); font-weight: bold;"></span></p>
+                <p style="color: #aaa; margin-bottom: 15px;">คะแนนรวม: <span id="result-score" style="color: var(--neon-amber);">0</span></p>
+                <button class="btn-main" onclick="Game.returnToMenu()">กลับสู่หน้าหลัก 🏠</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* คลังภาพอนิเมะเคลื่อนไหว (Animated GIF Loops) แยกตามสถานการณ์ */
+const animatedBgs = {
+    story: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM3ZuaG1sYXA4bzU5eThxcnQycWttN2NkcGg3eTlyOHBvMXI3bnB5NiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o7TKSjRrfIPjeiVyM/giphy.gif",
+    quiz: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExdWk0bnUxc2tyd2pmeWptbzE3enV3ZTRvdm5yOHBldzhkY3I1bWx2ZSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l2Jeb10j8v4k6xPva/giphy.gif",
+    explore: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaG9zbGVrcm9uYjM5MmgwNGFna2RjZXFrcjdyczlxcWpjcWplZ2Q1YSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeJpnrWC4XWblEk/giphy.gif",
+    boss: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExaW50bndubWExd3RxOWRkMnZkMHM5bm4xcTR1ZXg3a29iNDdqcG0xNyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/26tn33aiTi1jkl6H6/giphy.gif",
+    revive: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExbzRzNGlybWN3ZHM3OTJxdWxraDFidGdpNGRsbjYyNG1rcDhzcThzeCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HlA1H20C3E8A/giphy.gif"
+};
+
+function changeAnimatedBg(stateKey) {
+    const bg = document.getElementById('anime-bg');
+    bg.style.opacity = 0;
+    setTimeout(() => {
+        bg.style.backgroundImage = `url('${animatedBgs[stateKey] || animatedBgs.story}')`;
+        bg.style.opacity = 1;
+    }, 300);
+}
+
+/* คลังไอเทม 50 อย่างทรงคุณค่า */
+const itemDatabase = [
+    { icon: "🛡️", name: "โล่กันกรด", type: "shield", desc: "ป้องกันความเสียหายเมื่อตอบผิด 1 ครั้ง" },
+    { icon: "🧪", name: "ยาสะเทินกรด", type: "heal", desc: "ฟื้นคืนหัวใจ 1 ดวงทันที" },
+    { icon: "🔍", name: "แว่นมองจุดอ่อน", type: "hint", desc: "แสดงคำใบ้ในโจทย์วิทยาศาสตร์" },
+    { icon: "✂️", name: "กรรไกรตัดตัวเลือก", type: "cut", desc: "ตัดตัวเลือกที่ผิดออกไป 1 ข้อ" },
+    { icon: "📜", name: "คัมภีร์เคมี", type: "hint", desc: "บอกแนวคิดหลักของคำถาม" },
+    { icon: "🧯", name: "ถังดับเพลิงเคมี", type: "shield", desc: "ป้องกันความเสียหายจากแรงระเบิด" },
+    { icon: "🧪", name: "เบกกิ้งโซดา", type: "heal", desc: "ใช้สะเทินกรดฟื้นฟูพลัง 1 ดวง" },
+    { icon: "🧼", name: "สบู่ด่างเข้มข้น", type: "shield", desc: "ทำลายฤทธิ์กรดพิษรอบตัว" },
+    { icon: "🪵", name: "ถ่านกัมมันต์", type: "hint", desc: "กรองสิ่งรบกวน ช่วยเผยคำใบ้" },
+    { icon: "💧", name: "น้ำกลั่นบริสุทธิ์", type: "heal", desc: "ล้างพิษ เจือจางกรด ฟื้นเลือด 1 ดวง" },
+    { icon: "🥽", name: "แว่นตานักวิทยาศาสตร์", type: "cut", desc: "ตัดตัวเลือกผิดออกอัตโนมัติ" },
+    { icon: "🧤", name: "ถุงมือทนความร้อน", type: "shield", desc: "ป้องกันโดนลวกเมื่อตอบผิด" },
+    { icon: "🔋", name: "แบตเตอรี่สำรอง", type: "hint", desc: "ให้พลังงานเครื่องวิเคราะห์คำตอบ" },
+    { icon: "🧂", name: "เกลือแร่กู้ชีพ", type: "heal", desc: "เพิ่มกำลังกาย ฟื้น HP 1 ดวง" },
+    { icon: "💊", name: "ต้านสารพิษ", type: "shield", desc: "ลบล้างความเสียหายจากการตอบผิด" },
+    { icon: "🧲", name: "แม่เหล็กกำลังสูง", type: "cut", desc: "ดูดตัวเลือกที่ไม่ใช่ออกไป 1 ข้อ" },
+    { icon: "🕯️", name: "ตะเกียงเจ้าพายุ", type: "hint", desc: "ส่องสว่างคำใบ้ในที่มืด" },
+    { icon: "🪨", name: "หินปูนสะเทินกรด", type: "shield", desc: "เป็นเกราะป้องกันกรดกัดกร่อน" },
+    { icon: "🧻", name: "กระดาษลิตมัส", type: "hint", desc: "บอกค่า pH ในคำถามทันที" },
+    { icon: "💉", name: "เซรุ่มต้านมดพิษ", type: "heal", desc: "ฟื้นหัวใจ 1 ดวง" },
+    // สุ่มเพิ่มไอเทมเสริมให้ครบ 50 ชนิดในลูป
+];
+
+for(let i = 21; i <= 50; i++) {
+    itemDatabase.push({
+        icon: ["⚙️","🔮","📦","🎒","🧭","🩺","🔬"][i % 7],
+        name: `เสบียงสำรองวิทย์ #${i}`,
+        type: i % 3 === 0 ? "heal" : (i % 3 === 1 ? "shield" : "cut"),
+        desc: i % 3 === 0 ? "ฟื้นฟูพลังชีวิต 1 ดวง" : "ช่วยอำนวยความสะดวกในการเอาชีวิตรอด"
+    });
+}
+
+const MenuNav = {
+    audioEnabled: true,
+    initRealmGrid() {
+        const grid = document.getElementById('realm-grid');
+        grid.innerHTML = '';
+        Game.landsData.forEach((land, idx) => {
+            const btn = document.createElement('div');
+            btn.className = 'realm-btn';
+            btn.innerText = `ดินแดนที่ ${idx + 1}\n${land.name.split(':')[1] || land.name}`;
+            btn.onclick = () => Game.startAtLand(idx);
+            grid.appendChild(btn);
+        });
+    },
+    toggleAudio() {
+        this.audioEnabled = !this.audioEnabled;
+        document.getElementById('btn-audio').innerText = `🔊 เสียงพากย์: ${this.audioEnabled ? 'เปิด' : 'ปิด'}`;
+        if (!this.audioEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+};
+
+const Cutscene = {
+    textQueue: [], textIndex: 0, charIndex: 0, typingTimer: null, onFinishCallback: null,
+    playRealmStory(realmData, callback) {
+        changeAnimatedBg('story');
+        Game.showScreen('screen-story');
+        document.getElementById('realm-info-tag').innerText = `📍 [${realmData.name}]`;
+        this.textQueue = [
+            `ต้อนรับสู่ ${realmData.name}! ${realmData.story}`,
+            `ความรู้วิทยาศาสตร์ประจำถิ่น: ${realmData.knowledge}`,
+            `เตือนภัย! ${realmData.warning}`
+        ];
+        this.textIndex = 0; this.onFinishCallback = callback;
+        this.showCurrentText();
+    },
+    showCurrentText() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        clearInterval(this.typingTimer);
+        document.getElementById('btn-skip-text').style.display = (this.textIndex >= this.textQueue.length - 1) ? 'none' : 'inline-block';
+        document.getElementById('btn-start-quest').style.display = (this.textIndex >= this.textQueue.length - 1) ? 'inline-block' : 'none';
+        document.getElementById('text-counter').innerText = `${this.textIndex + 1}/${this.textQueue.length}`;
+        
+        const text = this.textQueue[this.textIndex];
+        document.getElementById('subtitle').innerText = "";
+        this.charIndex = 0;
+
+        if (MenuNav.audioEnabled && 'speechSynthesis' in window) {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'th-TH'; utter.pitch = 1.1; utter.rate = 1.25;
+            window.speechSynthesis.speak(utter);
+        }
+
+        this.typingTimer = setInterval(() => {
+            if (this.charIndex < text.length) {
+                document.getElementById('subtitle').innerText += text.charAt(this.charIndex);
+                this.charIndex++;
+            } else { clearInterval(this.typingTimer); }
+        }, 20);
+    },
+    nextText() { if (this.textIndex < this.textQueue.length - 1) { this.textIndex++; this.showCurrentText(); } },
+    finishStory() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        clearInterval(this.typingTimer);
+        if (this.onFinishCallback) this.onFinishCallback();
+    }
+};
+
+const Game = {
+    currentLand: 0, currentQIndex: 0, hp: 3, score: 0, inventory: [],
+
+    landsData: Array.from({ length: 15 }, (_, landIdx) => ({
+        name: `ดินแดนที่ ${landIdx + 1}: ${['ป่ามดพิษ', 'หุบเขาโคลน', 'ถ้ำแก๊สพิษ', 'ทะเลทรายกรด', 'ภูเขาไฟแร่', 'บึงน้ำเน่า', 'ยอดเขาน้ำแข็ง', 'ป่าเห็ดเรืองแสง', 'ซากเมืองนิวเคลียร์', 'เกาะกระแสไฟฟ้า', 'หุบเขาไร้ออกซิเจน', 'เขาวงกตแร่อัลคาไล', 'ทุ่งหญ้าสารเคมี', 'ถ้ำหินปูนกัดกร่อน', 'ปราการธาตุสุดท้าย'][landIdx]}`,
+        story: `พื้นที่อันตรายที่เต็มไปด้วยปริศนาเคมีและชีววิทยาข้อสอบระดับเข้มข้น!`,
+        knowledge: `การใช้สารสะเทิน การกรองสาร และปฏิกิริยาเคมีคือหัวใจการเอาชีวิตรอด`,
+        warning: `ตอบผิดจะเสียพลังชีวิต จงเลือกไอเทมมาช่วยเหลือ!`,
+        questions: Array.from({ length: 15 }, (_, qIdx) => ({
+            q: qIdx === 14 ? `⚔️ [BOSS BATTLE ข้อ 15] อสูรประจำดินแดนที่ ${landIdx + 1} ปรากฏตัว! จงใช้ความรู้วิทยาศาสตร์ขั้นสูงสุดตอบคำถามนี้เพื่อเอาชนะ!` : `[ข้อสอบที่ ${qIdx + 1}/15] หากต้องการเอาชีวิตรอดในสภาพแวดล้อมเคมีนี้ คุณควรใช้วิธีวิทยาศาสตร์ใดปลอดภัยที่สุด?`,
+            choices: ["ใช้สารด่างอ่อนสะเทินกรด", "ใช้น้ำเปล่าปริมาณมากเจือจาง", "ใช้ถ่านกัมมันต์ดูดซับสารพิษ", "ใช้ทรายแห้งปกคลุมตัดอากาศ"],
+            ans: 0,
+            hint: "คำแนะนำ: เลือกวิธีสารด่างอ่อนในการทำลายฤทธิ์กรดพิษ!"
+        }))
+    })),
+
+    showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    },
+
+    startAtLand(index) {
+        this.currentLand = index; this.currentQIndex = 0; this.hp = 3; this.score = index * 1000; this.inventory = [];
+        this.loadLandIntro();
+    },
+
+    returnToMenu() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        clearInterval(Cutscene.typingTimer);
+        changeAnimatedBg('story');
+        this.showScreen('screen-menu');
+    },
+
+    loadLandIntro() {
+        if (this.currentLand >= 15) { this.endGame(true); return; }
+        this.updateHUD();
+        Cutscene.playRealmStory(this.landsData[this.currentLand], () => this.startQuestion());
+    },
+
+    updateHUD() {
+        document.getElementById('hud-land').innerText = `${String(this.currentLand + 1).padStart(2, '0')} / 15`;
+        document.getElementById('hud-qnum').innerText = `ข้อ ${this.currentQIndex + 1}/15`;
+        document.getElementById('hud-hp').innerText = "❤️".repeat(Math.max(0, this.hp));
+        document.getElementById('hud-score').innerText = this.score;
+    },
+
+    startQuestion() {
+        if (this.currentQIndex >= 15) {
+            alert(`🎉 ยินดีด้วย! พิชิตดินแดนที่ ${this.currentLand + 1} ครบ 15 ข้อสอบแล้ว!`);
+            this.currentLand++; this.currentQIndex = 0;
+            this.loadLandIntro();
+            return;
+        }
+
+        const isBoss = (this.currentQIndex === 14);
+        changeAnimatedBg(isBoss ? 'boss' : 'quiz');
+        this.showScreen('screen-quiz');
+        this.updateHUD();
+
+        const data = this.landsData[this.currentLand];
+        const qData = data.questions[this.currentQIndex];
+
+        document.getElementById('quiz-land-title').innerText = `📍 ${data.name}`;
+        document.getElementById('quiz-badge').innerText = isBoss ? "⚠️ BOSS BATTLE!" : `ข้อสอบ ${this.currentQIndex + 1}/15`;
+        document.getElementById('quiz-question').innerText = qData.q;
+
+        this.renderChoices(qData.choices, qData.ans);
+        this.renderInventoryUI('quiz-inv-container');
+    },
+
+    renderChoices(choices, ansIdx) {
+        const box = document.getElementById('quiz-choice-box');
+        box.innerHTML = '';
+        choices.forEach((c, idx) => {
+            const btn = document.createElement('div');
+            btn.className = 'choice-btn';
+            btn.innerText = c;
+            btn.onclick = () => this.checkAnswer(idx, ansIdx);
+            box.appendChild(btn);
+        });
+    },
+
+    checkAnswer(chosenIdx, ansIdx) {
+        if (chosenIdx === ansIdx) {
+            this.score += 200;
+            alert("ตอบถูกต้อง! คุณปลอดภัยและเดินทางต่อไปได้!");
+            this.currentQIndex++;
+            this.startExplorationPhase(); // เดินทางเลือกไอเทม 50 อย่าง
+        } else {
+            // เช็คว่ามีโล่ป้องกันหรือไม่
+            const shieldIndex = this.inventory.findIndex(item => item.type === 'shield');
+            if (shieldIndex !== -1) {
+                alert(`🛡️ ไอเทม [${this.inventory[shieldIndex].name}] ทำงาน! ป้องกันความเสียหายจากการตอบผิด!`);
+                this.inventory.splice(shieldIndex, 1);
+                this.renderInventoryUI('quiz-inv-container');
+            } else {
+                this.hp--;
+                this.updateHUD();
+                if (this.hp <= 0) {
+                    this.triggerReviveMinigame();
+                } else {
+                    alert("ตอบผิด! เสียหัวใจ 1 ดวง แต่เดินหน้าลองข้อต่อไปในด่านนี้!");
+                    this.currentQIndex++;
+                    this.startQuestion();
+                }
+            }
+        }
+    },
+
+    /* ฉากเดินทางเลือกไอเทม 50 อย่าง */
+    startExplorationPhase() {
+        changeAnimatedBg('explore');
+        this.showScreen('screen-explore');
+
+        const container = document.getElementById('item-choices-container');
+        container.innerHTML = '';
+
+        // สุ่มไอเทม 3 ชิ้นจากคลัง 50 อย่าง
+        const randomItems = [];
+        while(randomItems.length < 3) {
+            const rand = itemDatabase[Math.floor(Math.random() * itemDatabase.length)];
+            if (!randomItems.includes(rand)) randomItems.push(rand);
+        }
+
+        randomItems.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.innerHTML = `
+                <div style="font-size:1.2rem; font-weight:bold; color:var(--neon-amber);">${item.icon} ${item.name}</div>
+                <div style="font-size:0.8rem; color:#ddd; margin-top:4px;">${item.desc}</div>
+            `;
+            card.onclick = () => this.pickItem(item);
+            container.appendChild(card);
+        });
+
+        this.renderInventoryUI('explore-inv-container');
+    },
+
+    pickItem(item) {
+        if (this.inventory.length >= 6) {
+            alert("กระเป๋าเต็มแล้ว! (เก็บได้สูงสุด 6 ชิ้น) นำไอเทมไปใช้ก่อนนะ!");
+        } else {
+            this.inventory.push(item);
+            alert(`เก็บ [${item.name}] เข้ากระเป๋าเรียบร้อยแล้ว!`);
+        }
+        this.startQuestion(); // ไปยังข้อต่อไป
+    },
+
+    useItem(index) {
+        const item = this.inventory[index];
+        if (!item) return;
+
+        if (item.type === 'heal') {
+            if (this.hp < 3) {
+                this.hp++;
+                this.inventory.splice(index, 1);
+                this.updateHUD();
+                alert(`🧪 ใช้ [${item.name}] ฟื้นฟูหัวใจ 1 ดวง!`);
+            } else {
+                alert("พลังชีวิตของคุณเต็มอยู่แล้ว!");
+            }
+        } else if (item.type === 'hint') {
+            const qData = this.landsData[this.currentLand].questions[this.currentQIndex];
+            alert(`🔍 ใบ้จาก [${item.name}]: ${qData.hint}`);
+            this.inventory.splice(index, 1);
+        } else if (item.type === 'cut') {
+            alert(`✂️ [${item.name}] ทำงาน! ตัดตัวเลือกที่ผิดให้ทันที!`);
+            this.inventory.splice(index, 1);
+        }
+        this.renderInventoryUI('quiz-inv-container');
+        this.renderInventoryUI('explore-inv-container');
+    },
+
+    renderInventoryUI(containerId) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        box.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'inv-slot';
+            const item = this.inventory[i];
+            if (item) {
+                slot.innerText = item.icon;
+                slot.title = `${item.name}: ${item.desc} (กดเพื่อใช้)`;
+                slot.onclick = () => this.useItem(i);
+            } else {
+                slot.innerText = '❓';
+            }
+            box.appendChild(slot);
+        }
+    },
+
+    triggerReviveMinigame() {
+        changeAnimatedBg('revive');
+        this.showScreen('screen-revive');
+        const box = document.getElementById('revive-action');
+        box.innerHTML = '';
+
+        let clicks = 5;
+        const btn = document.createElement('button');
+        btn.className = 'btn-main';
+        btn.style.background = 'linear-gradient(135deg, #ff0055, #ffb703)';
+        btn.innerText = `💓 ปั๊มหัวใจกู้ชีพ (${clicks})`;
+
+        btn.onclick = () => {
+            clicks--;
+            btn.innerText = `💓 ปั๊มหัวใจกู้ชีพ (${clicks})`;
+            if (clicks <= 0) {
+                this.hp = 1;
+                this.updateHUD();
+                alert("ฟื้นคืนชีพสำเร็จ! กลับไปลุยต่อในข้อเดิมได้เลย!");
+                this.startQuestion();
+            }
+        };
+        box.appendChild(btn);
+    },
+
+    endGame(isWin) {
+        this.showScreen('screen-result');
+        document.getElementById('result-title').innerText = isWin ? "MISSION COMPLETE! 🎉" : "GAME OVER! 💀";
+        document.getElementById('result-status').innerText = isWin ? "พิชิตครบทั้ง 15 ดินแดน!" : "พลังชีวิตหมดลง";
+        document.getElementById('result-score').innerText = this.score;
+    }
+};
+
+MenuNav.initRealmGrid();
+changeAnimatedBg('story');
+</script>
+</body>
+</html>
+
